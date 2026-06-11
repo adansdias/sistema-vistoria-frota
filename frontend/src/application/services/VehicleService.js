@@ -5,4 +5,9 @@ export const VehicleService = {
     const response = await api.get('/vehicles');
     return response.data;
   },
+
+  async create(data) {
+    const response = await api.post('/vehicles', data);
+    return response.data;
+  },
 };
