@@ -37,4 +37,34 @@ export class MySQLInspectionRepository {
       inspectedAt: data.inspectedAt || new Date(),
     });
   }
+
+  async update(id, data) {
+    await this.pool.execute(
+      `UPDATE inspections
+       SET vehicle_id = :vehicleId,
+           odometer = :odometer,
+           result = :result,
+           notes = :notes,
+           inspected_at = :inspectedAt
+       WHERE id = :id`,
+      {
+        id,
+        vehicleId: data.vehicleId,
+        odometer: data.odometer || null,
+        result: data.result,
+        notes: data.notes || null,
+        inspectedAt: data.inspectedAt || new Date(),
+      },
+    );
+
+    return new Inspection({
+      id,
+      ...data,
+      inspectedAt: data.inspectedAt || new Date(),
+    });
+  }
+
+  async delete(id) {
+    await this.pool.execute('DELETE FROM inspections WHERE id = :id', { id });
+  }
 }

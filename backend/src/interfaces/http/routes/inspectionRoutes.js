@@ -9,3 +9,5 @@ export const inspectionRoutes = Router();
 inspectionRoutes.use(authMiddleware);
 inspectionRoutes.get('/', inspectionController.index);
 inspectionRoutes.post('/', inspectionController.store);
+inspectionRoutes.put('/:id', inspectionController.update);
+inspectionRoutes.delete('/:id', inspectionController.delete);

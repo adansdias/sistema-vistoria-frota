@@ -17,4 +17,25 @@ export class InspectionController {
       return response.status(400).json({ message: error.message });
     }
   }
+
+  async update(request, response) {
+    try {
+      const inspection = await container.updateInspectionUseCase.execute(
+        Number(request.params.id),
+        request.body,
+      );
+      return response.json(inspection);
+    } catch (error) {
+      return response.status(400).json({ message: error.message });
+    }
+  }
+
+  async delete(request, response) {
+    try {
+      await container.deleteInspectionUseCase.execute(Number(request.params.id));
+      return response.status(204).send();
+    } catch (error) {
+      return response.status(400).json({ message: error.message });
+    }
+  }
 }

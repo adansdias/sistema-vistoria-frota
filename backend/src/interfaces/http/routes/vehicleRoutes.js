@@ -9,3 +9,5 @@ export const vehicleRoutes = Router();
 vehicleRoutes.use(authMiddleware);
 vehicleRoutes.get('/', vehicleController.index);
 vehicleRoutes.post('/', vehicleController.store);
+vehicleRoutes.put('/:id', vehicleController.update);
+vehicleRoutes.delete('/:id', vehicleController.delete);

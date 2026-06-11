@@ -10,4 +10,13 @@ export const VehicleService = {
     const response = await api.post('/vehicles', data);
     return response.data;
   },
+
+  async update(id, data) {
+    const response = await api.put(`/vehicles/${id}`, data);
+    return response.data;
+  },
+
+  async delete(id) {
+    await api.delete(`/vehicles/${id}`);
+  },
 };

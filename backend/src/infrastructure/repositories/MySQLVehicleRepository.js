@@ -34,6 +34,38 @@ export class MySQLVehicleRepository {
     };
   }
 
+  async update(id, data) {
+    await this.pool.execute(
+      `UPDATE vehicles
+       SET plate = :plate,
+           brand = :brand,
+           model = :model,
+           year = :year,
+           department = :department,
+           status = :status
+       WHERE id = :id`,
+      {
+        id,
+        plate: data.plate,
+        brand: data.brand,
+        model: data.model,
+        year: data.year || null,
+        department: data.department || null,
+        status: data.status || 'active',
+      },
+    );
+
+    return {
+      id,
+      ...data,
+      status: data.status || 'active',
+    };
+  }
+
+  async delete(id) {
+    await this.pool.execute('DELETE FROM vehicles WHERE id = :id', { id });
+  }
+
   toDomain(row) {
     return new Vehicle({
       id: row.id,
