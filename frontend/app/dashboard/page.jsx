@@ -20,6 +20,9 @@ export default function DashboardPage() {
   const [loadingData, setLoadingData] = useState(true);
   const [savingVehicle, setSavingVehicle] = useState(false);
   const [savingInspection, setSavingInspection] = useState(false);
+  const [editingVehicleId, setEditingVehicleId] = useState(null);
+  const [editingInspectionId, setEditingInspectionId] = useState(null);
+  const [deletingId, setDeletingId] = useState('');
   const [feedback, setFeedback] = useState('');
   const [error, setError] = useState('');
 
@@ -64,59 +67,157 @@ export default function DashboardPage() {
     loadDashboard();
   }, [loadDashboard]);
 
-  async function handleCreateVehicle(data) {
+  function resetVehicleForm() {
+    setEditingVehicleId(null);
+    vehicleForm.reset({
+      plate: '',
+      brand: '',
+      model: '',
+      year: '',
+      department: '',
+      status: 'active',
+    });
+  }
+
+  function resetInspectionForm() {
+    setEditingInspectionId(null);
+    inspectionForm.reset({
+      vehicleId: '',
+      odometer: '',
+      result: 'pending',
+      notes: '',
+    });
+  }
+
+  async function handleSubmitVehicle(data) {
     try {
       setError('');
       setFeedback('');
       setSavingVehicle(true);
 
-      const vehicle = await VehicleService.create({
+      const payload = {
         ...data,
         plate: data.plate.toUpperCase(),
         year: data.year ? Number(data.year) : null,
-      });
+      };
 
+      if (editingVehicleId) {
+        const vehicle = await VehicleService.update(editingVehicleId, payload);
+        setVehicles((currentVehicles) =>
+          currentVehicles.map((currentVehicle) =>
+            currentVehicle.id === editingVehicleId ? vehicle : currentVehicle,
+          ),
+        );
+        resetVehicleForm();
+        setFeedback('Veiculo atualizado com sucesso.');
+        return;
+      }
+
+      const vehicle = await VehicleService.create(payload);
       setVehicles((currentVehicles) => [vehicle, ...currentVehicles]);
-      vehicleForm.reset({
-        plate: '',
-        brand: '',
-        model: '',
-        year: '',
-        department: '',
-        status: 'active',
-      });
+      resetVehicleForm();
       setFeedback('Veiculo cadastrado com sucesso.');
     } catch {
-      setError('Nao foi possivel cadastrar o veiculo.');
+      setError('Nao foi possivel salvar o veiculo.');
     } finally {
       setSavingVehicle(false);
     }
   }
 
-  async function handleCreateInspection(data) {
+  async function handleSubmitInspection(data) {
     try {
       setError('');
       setFeedback('');
       setSavingInspection(true);
 
-      await InspectionService.create({
+      const payload = {
         ...data,
         vehicleId: Number(data.vehicleId),
         odometer: data.odometer ? Number(data.odometer) : null,
-      });
+      };
 
-      inspectionForm.reset({
-        vehicleId: '',
-        odometer: '',
-        result: 'pending',
-        notes: '',
-      });
+      if (editingInspectionId) {
+        await InspectionService.update(editingInspectionId, payload);
+        resetInspectionForm();
+        await loadDashboard();
+        setFeedback('Vistoria atualizada com sucesso.');
+        return;
+      }
+
+      await InspectionService.create(payload);
+      resetInspectionForm();
       await loadDashboard();
       setFeedback('Vistoria registrada com sucesso.');
     } catch {
-      setError('Nao foi possivel registrar a vistoria.');
+      setError('Nao foi possivel salvar a vistoria.');
     } finally {
       setSavingInspection(false);
+    }
+  }
+
+  function handleEditVehicle(vehicle) {
+    setFeedback('');
+    setError('');
+    setEditingVehicleId(vehicle.id);
+    vehicleForm.reset({
+      plate: vehicle.plate || '',
+      brand: vehicle.brand || '',
+      model: vehicle.model || '',
+      year: vehicle.year || '',
+      department: vehicle.department || '',
+      status: vehicle.status || 'active',
+    });
+  }
+
+  function handleEditInspection(inspection) {
+    setFeedback('');
+    setError('');
+    setEditingInspectionId(inspection.id);
+    inspectionForm.reset({
+      vehicleId: inspection.vehicle_id || inspection.vehicleId || '',
+      odometer: inspection.odometer || '',
+      result: inspection.result || 'pending',
+      notes: inspection.notes || '',
+    });
+  }
+
+  async function handleDeleteVehicle(vehicleId) {
+    try {
+      setError('');
+      setFeedback('');
+      setDeletingId(`vehicle-${vehicleId}`);
+      await VehicleService.delete(vehicleId);
+      setVehicles((currentVehicles) =>
+        currentVehicles.filter((currentVehicle) => currentVehicle.id !== vehicleId),
+      );
+      if (editingVehicleId === vehicleId) {
+        resetVehicleForm();
+      }
+      setFeedback('Veiculo removido com sucesso.');
+    } catch {
+      setError('Nao foi possivel remover o veiculo. Verifique se ha vistorias vinculadas.');
+    } finally {
+      setDeletingId('');
+    }
+  }
+
+  async function handleDeleteInspection(inspectionId) {
+    try {
+      setError('');
+      setFeedback('');
+      setDeletingId(`inspection-${inspectionId}`);
+      await InspectionService.delete(inspectionId);
+      setInspections((currentInspections) =>
+        currentInspections.filter((currentInspection) => currentInspection.id !== inspectionId),
+      );
+      if (editingInspectionId === inspectionId) {
+        resetInspectionForm();
+      }
+      setFeedback('Vistoria removida com sucesso.');
+    } catch {
+      setError('Nao foi possivel remover a vistoria.');
+    } finally {
+      setDeletingId('');
     }
   }
 
@@ -172,9 +273,22 @@ export default function DashboardPage() {
         <section className="mx-auto grid max-w-6xl gap-4 px-4 pb-6 lg:grid-cols-2">
           <form
             className="rounded-lg border border-slate-200 bg-white p-4"
-            onSubmit={vehicleForm.handleSubmit(handleCreateVehicle)}
+            onSubmit={vehicleForm.handleSubmit(handleSubmitVehicle)}
           >
-            <h2 className="text-lg font-bold text-slate-950">Cadastrar veiculo</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-slate-950">
+                {editingVehicleId ? 'Editar veiculo' : 'Cadastrar veiculo'}
+              </h2>
+              {editingVehicleId && (
+                <button
+                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+                  onClick={resetVehicleForm}
+                  type="button"
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block">
                 <span className="text-sm font-medium text-slate-700">Placa</span>
@@ -231,15 +345,32 @@ export default function DashboardPage() {
               disabled={savingVehicle}
               type="submit"
             >
-              {savingVehicle ? 'Salvando...' : 'Salvar veiculo'}
+              {savingVehicle
+                ? 'Salvando...'
+                : editingVehicleId
+                  ? 'Atualizar veiculo'
+                  : 'Salvar veiculo'}
             </button>
           </form>
 
           <form
             className="rounded-lg border border-slate-200 bg-white p-4"
-            onSubmit={inspectionForm.handleSubmit(handleCreateInspection)}
+            onSubmit={inspectionForm.handleSubmit(handleSubmitInspection)}
           >
-            <h2 className="text-lg font-bold text-slate-950">Registrar vistoria</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-bold text-slate-950">
+                {editingInspectionId ? 'Editar vistoria' : 'Registrar vistoria'}
+              </h2>
+              {editingInspectionId && (
+                <button
+                  className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+                  onClick={resetInspectionForm}
+                  type="button"
+                >
+                  Cancelar
+                </button>
+              )}
+            </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="block sm:col-span-2">
                 <span className="text-sm font-medium text-slate-700">Veiculo</span>
@@ -288,7 +419,11 @@ export default function DashboardPage() {
               disabled={savingInspection || vehicles.length === 0}
               type="submit"
             >
-              {savingInspection ? 'Salvando...' : 'Salvar vistoria'}
+              {savingInspection
+                ? 'Salvando...'
+                : editingInspectionId
+                  ? 'Atualizar vistoria'
+                  : 'Salvar vistoria'}
             </button>
           </form>
         </section>
@@ -304,17 +439,36 @@ export default function DashboardPage() {
               {vehicles.map((vehicle) => (
                 <div key={vehicle.id} className="rounded-md border border-slate-100 p-3">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="font-semibold text-slate-950">{vehicle.plate}</p>
+                    <div>
+                      <p className="font-semibold text-slate-950">{vehicle.plate}</p>
+                      <p className="text-sm text-slate-600">
+                        {vehicle.brand} {vehicle.model}
+                      </p>
+                    </div>
                     <span className="rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">
                       {vehicle.status}
                     </span>
                   </div>
-                  <p className="text-sm text-slate-600">
-                    {vehicle.brand} {vehicle.model}
-                  </p>
                   <p className="text-sm text-slate-500">
                     {[vehicle.year, vehicle.department].filter(Boolean).join(' - ')}
                   </p>
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+                      onClick={() => handleEditVehicle(vehicle)}
+                      type="button"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      className="rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={deletingId === `vehicle-${vehicle.id}`}
+                      onClick={() => handleDeleteVehicle(vehicle.id)}
+                      type="button"
+                    >
+                      {deletingId === `vehicle-${vehicle.id}` ? 'Removendo...' : 'Remover'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -346,6 +500,23 @@ export default function DashboardPage() {
                   {inspection.notes && (
                     <p className="mt-2 text-sm text-slate-600">{inspection.notes}</p>
                   )}
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      className="rounded-md border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700"
+                      onClick={() => handleEditInspection(inspection)}
+                      type="button"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      className="rounded-md border border-red-200 px-3 py-2 text-sm font-semibold text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={deletingId === `inspection-${inspection.id}`}
+                      onClick={() => handleDeleteInspection(inspection.id)}
+                      type="button"
+                    >
+                      {deletingId === `inspection-${inspection.id}` ? 'Removendo...' : 'Remover'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
